@@ -369,6 +369,66 @@ def write_hero(detections: pd.DataFrame, tracks: pd.DataFrame,
     return path
 
 
+def write_berth_mask(tracks: pd.DataFrame, cfg: Config = BASELINE,
+                     path: Path | None = None) -> Path:
+    """Plot the empirical berth mask over traffic density.
+
+    This is a correctness check, not decoration. The mask is supposed to mark
+    infrastructure -- terminals, docks, lay-up berths -- so it should trace the
+    shoreline. If it covered open water, the distinct-vessel threshold would be
+    picking up anchorage waiting areas or plain traffic, and Rule B would be
+    excluding real behaviour rather than berths.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib.colors import LogNorm
+
+    from .geo import M_PER_DEG_LAT, m_per_deg_lon
+    from .rules.loitering import berth_mask
+
+    path = path or (FIGURES / "berth_mask.png")
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    mask = berth_mask(tracks, cfg)
+    mid_lat = (cfg.lat_min + cfg.lat_max) / 2.0
+    dlat = cfg.berth_grid_m / M_PER_DEG_LAT
+    dlon = cfg.berth_grid_m / m_per_deg_lon(mid_lat)
+
+    fig, ax = plt.subplots(figsize=(12, 9.5), dpi=110)
+    ax.hist2d(
+        tracks["LON"], tracks["LAT"], bins=(600, 600),
+        range=[[cfg.lon_min, cfg.lon_max], [cfg.lat_min, cfg.lat_max]],
+        norm=LogNorm(), cmap="Blues", cmin=1,
+    )
+    sc = ax.scatter(
+        (mask["cell_lon"] + 0.5) * dlon, (mask["cell_lat"] + 0.5) * dlat,
+        s=7, c=mask["n_distinct_mmsi"], cmap="Reds", norm=LogNorm(),
+        alpha=0.85, linewidths=0,
+    )
+    fig.colorbar(sc, ax=ax, label="distinct vessels stationary in cell")
+
+    ax.set_xlim(cfg.lon_min, cfg.lon_max)
+    ax.set_ylim(cfg.lat_min, cfg.lat_max)
+    ax.set_aspect(1.0 / np.cos(np.radians(mid_lat)))
+    ax.set_xlabel("Longitude")
+    ax.set_ylabel("Latitude")
+    ax.set_title(
+        f"Empirical berth mask: {len(mask):,} cells at >= "
+        f"{cfg.berth_min_distinct_mmsi} distinct vessels, "
+        f"{cfg.berth_grid_m:g} m grid\n"
+        f"Background: traffic density (log). The mask should trace shoreline "
+        f"terminals, not open water.",
+        fontsize=11, loc="left",
+    )
+    fig.tight_layout()
+    fig.savefig(path, bbox_inches="tight")
+    plt.close(fig)
+    print(f"wrote {path} ({len(mask):,} masked cells)")
+    return path
+
+
 def write_outputs(detections: pd.DataFrame, cfg: Config = BASELINE,
                   tracks: pd.DataFrame | None = None) -> Path:
     """Write the Pages map. Returns the path to ``docs/index.html``."""

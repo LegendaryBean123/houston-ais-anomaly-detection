@@ -29,6 +29,9 @@ class Result:
     detections: pd.DataFrame
     drop_report: clean_mod.DropReport
     track_profile: dict
+    # The reconstructed trajectory frame. Kept on the result so diagnostics
+    # (the berth-mask plot, the map's track layer) do not have to rebuild it.
+    tracks: pd.DataFrame = field(default_factory=pd.DataFrame)
     gap_report: dict = field(default_factory=dict)
     loiter_report: dict = field(default_factory=dict)
     outage_clusters: pd.DataFrame = field(default_factory=pd.DataFrame)
@@ -97,6 +100,7 @@ def run(df: pd.DataFrame | None = None, cfg: Config = BASELINE,
         detections=detections,
         drop_report=rep,
         track_profile=prof,
+        tracks=tracks,
         gap_report=gap_report,
         loiter_report=loiter_report,
         outage_clusters=outages,
