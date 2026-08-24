@@ -1,0 +1,23 @@
+# Seven runtime dependencies, plus pytest and jupyter for development.
+# Pinned to the versions the published results were produced with.
+#
+# Verified on Python 3.14.7 (Windows). All seven ship cp314 wheels, so nothing
+# builds from source and no compiler is required.
+#
+# Deliberately absent: scikit-learn, tensorflow, torch (no model is trained --
+# see the README on why rules rather than ML), and geopandas / fiona / GDAL.
+# The anchorage boundaries are a GeoPackage, which is SQLite with WKB geometry
+# blobs, so stdlib sqlite3 plus shapely reads them directly. That avoids the
+# entire GDAL/PROJ install on Windows for what amounts to a point-in-polygon
+# test.
+
+pandas==3.0.5
+numpy==2.5.2
+pyarrow==25.0.1
+shapely==2.1.2
+folium==0.20.0
+matplotlib==3.11.1
+
+# Development
+pytest==9.1.1
+notebook==7.6.2

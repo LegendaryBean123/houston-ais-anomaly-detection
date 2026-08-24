@@ -1,0 +1,42 @@
+# --- Data: never commit bulk AIS ---
+# The raw NOAA daily archives are ~320 MB each and the interim Parquet is
+# hundreds of MB. Committing either is effectively irreversible on GitHub.
+data/raw/*
+data/interim/
+
+# ...but the provenance record and the download manifest ARE committed. They
+# are what make "reproducible" checkable: per-file URL, byte size, SHA-256 and
+# row counts. Excluding them would leave the README pointing at nothing.
+!data/raw/PROVENANCE.md
+!data/raw/manifest.csv
+
+# data/processed/detections.csv IS committed on purpose -- it is small, and it
+# lets a reviewer see real output without running the pipeline.
+# data/boundaries/ IS committed on purpose -- the NOAA anchorage boundaries are
+# ~3 MB and are required to reproduce Rule B.
+
+# --- Python ---
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+
+# nbconvert execution artifacts
+notebooks/executed.ipynb
+
+# The anchorage archive is redundant once unpacked; the .gpkg is what the
+# code reads and is the file committed.
+data/boundaries/*.zip
+
+# Local Claude Code settings
+.claude/
