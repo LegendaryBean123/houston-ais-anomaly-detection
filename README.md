@@ -6,7 +6,7 @@ physically interpretable categories — without pretending it has ground truth.
 
 ![Candidate events across Galveston Bay and the Houston Ship Channel](reports/figures/hero.png)
 
-**▶ [Explore the interactive map](([https://legendarybean123.github.io/houston-ais-anomaly-detection/]))** — toggle rules independently, click any marker for
+**▶ [Explore the interactive map](https://legendarybean123.github.io/houston-ais-anomaly-detection/)** — toggle rules independently, click any marker for
 the numeric evidence behind it. (Live once GitHub Pages is enabled: Settings → Pages → Deploy from
 branch → main → /docs.)
 
