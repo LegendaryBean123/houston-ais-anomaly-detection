@@ -96,22 +96,44 @@ def _cell_index(lat, lon, cfg: Config) -> tuple[np.ndarray, np.ndarray]:
     )
 
 
+def prepare(tracks: pd.DataFrame, cfg: Config = BASELINE) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Compute the stationary-run summary and the berth mask.
+
+    Split out from :func:`detect` because neither depends on the duration,
+    radius, or anchorage-buffer thresholds -- only on the low-speed cutoff and
+    the grid settings. The sensitivity sweep varies the former and can reuse
+    these, which is the difference between a sweep that takes minutes and one
+    that takes an hour.
+    """
+    runs = stationary_runs(tracks, cfg)
+    summary = summarise_runs(runs) if not runs.empty else pd.DataFrame()
+    mask = berth_mask(tracks, cfg)
+    return summary, mask
+
+
 def detect(tracks: pd.DataFrame, cfg: Config = BASELINE,
-           report: dict | None = None) -> pd.DataFrame:
+           report: dict | None = None,
+           prepared: tuple[pd.DataFrame, pd.DataFrame] | None = None) -> pd.DataFrame:
     """Find candidate loitering events.
 
     ``report`` is filled with the before/after counts at each exclusion stage
     if a dict is supplied -- these go into the README.
+
+    ``prepared`` optionally supplies the (run summary, berth mask) pair from
+    :func:`prepare`, to avoid recomputing them across a threshold sweep.
     """
     counts: dict[str, int] = {}
 
-    runs = stationary_runs(tracks, cfg)
-    if runs.empty:
+    if prepared is not None:
+        summary, precomputed_mask = prepared
+    else:
+        summary, precomputed_mask = prepare(tracks, cfg)
+
+    if summary.empty:
         if report is not None:
             report.update({"stationary_runs": 0})
         return empty()
 
-    summary = summarise_runs(runs)
     counts["stationary_runs"] = len(summary)
 
     # Sustained, genuinely in one place, and bounded above. A vessel that holds
@@ -152,7 +174,7 @@ def detect(tracks: pd.DataFrame, cfg: Config = BASELINE,
         return empty()
 
     # Defence 2: the empirical berth mask.
-    mask = berth_mask(tracks, cfg)
+    mask = precomputed_mask
     masked_cells = set(zip(mask["cell_lat"], mask["cell_lon"])) if not mask.empty else set()
     cl, cn = _cell_index(sustained["lat"], sustained["lon"], cfg)
     at_berth = np.array([(a, b) in masked_cells for a, b in zip(cl, cn)])

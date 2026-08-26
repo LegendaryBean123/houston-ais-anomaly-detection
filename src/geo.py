@@ -183,22 +183,23 @@ def anchorage_union(buffer_m: float, cfg: Config = BASELINE) -> BaseGeometry:
 def points_within(geom: BaseGeometry, lons, lats) -> np.ndarray:
     """Boolean mask of which (lon, lat) points fall inside ``geom``.
 
-    Uses a prepared geometry: without it, testing tens of thousands of points
-    against a multipolygon re-walks the whole boundary tree every time.
+    Uses shapely's vectorised ``intersects_xy``, which prepares the geometry
+    internally and tests the whole array in one call. The obvious alternative --
+    a Python loop building a ``Point`` per row -- costs seconds per call at the
+    tens of thousands of points the loitering rule tests, which the sensitivity
+    sweep then pays for once per threshold.
+
+    ``intersects_xy`` rather than ``contains_xy`` so a vessel sitting exactly on
+    an anchorage boundary counts as inside it.
     """
-    from shapely.geometry import Point
+    import shapely
 
     lons = np.asarray(lons, dtype="float64")
     lats = np.asarray(lats, dtype="float64")
     if lons.size == 0:
         return np.zeros(0, dtype=bool)
 
-    prepared = prep(geom)
-    return np.fromiter(
-        (prepared.covers(Point(x, y)) for x, y in zip(lons, lats)),
-        dtype=bool,
-        count=lons.size,
-    )
+    return np.asarray(shapely.intersects_xy(geom, lons, lats), dtype=bool)
 
 
 def distance_to_bbox_edge(lat, lon, cfg: Config = BASELINE):

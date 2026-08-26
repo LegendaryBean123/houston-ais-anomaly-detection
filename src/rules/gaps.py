@@ -46,6 +46,13 @@ def _gap_frame(tracks: pd.DataFrame, cfg: Config) -> pd.DataFrame:
 
     The gap-flagged row is the *first ping after* the gap; the preceding row of
     the same vessel is the last ping before it.
+
+    The gap test is recomputed here from ``cfg`` rather than reusing the
+    ``is_gap`` column that :func:`trajectories.build` produced. That column
+    exists to split segments and was computed under whatever config built the
+    frame; reusing it would silently pin this rule to that threshold, and the
+    sensitivity analysis would report an unchanging count no matter what
+    ``gap_min_s`` it swept.
     """
     grp = tracks.groupby("MMSI", sort=False)
     df = tracks.copy()
@@ -53,7 +60,9 @@ def _gap_frame(tracks: pd.DataFrame, cfg: Config) -> pd.DataFrame:
     df["prev_lon"] = grp["LON"].shift()
     df["prev_sog"] = grp["SOG"].shift()
     df["prev_time"] = grp["BaseDateTime"].shift()
-    return df[df["is_gap"].fillna(False)]
+
+    is_gap = (df["dt_s"] > cfg.gap_min_s).fillna(False)
+    return df[is_gap]
 
 
 def receiver_outage_clusters(

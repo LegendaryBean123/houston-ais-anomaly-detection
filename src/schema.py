@@ -76,9 +76,13 @@ BENIGN_FLAGS = [
 # Vocabulary this project does not use about its own output. Every detection is
 # a candidate event satisfying a stated rule -- nothing here can establish that
 # a behaviour was actually anomalous, let alone intentional.
+# Suffixes matter: a bare word-boundary match on "suspicious" silently lets
+# "suspiciously" through, which is exactly the sentence someone would actually
+# write. Every stem here is permissive on the tail for that reason.
 FORBIDDEN_LANGUAGE = re.compile(
-    r"\b(suspicious|dark ship|dark vessel|smuggl\w*|sanction\w*|evasion|"
-    r"spoof\w*|illegal|criminal|anomalous vessel|threat)\b",
+    r"\b(suspicious\w*|dark ship\w*|dark vessel\w*|smuggl\w*|sanction\w*|"
+    r"evasion|evading|spoof\w*|illegal\w*|criminal\w*|anomalous \w+|"
+    r"threat\w*|nefarious\w*|malicious\w*)\b",
     re.IGNORECASE,
 )
 
