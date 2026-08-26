@@ -1,0 +1,4 @@
+threshold_set,config_hash,gap_min_s,loiter_min_minutes,anchorage_buffer_m,speed_ceiling_kn,rule_A,rule_B,rule_C1,rule_C2,rule_C3,total
+strict,a626ca,3600.0,120.0,1000.0,45.0,204,749,1792,693,0,3438
+baseline,4ca07b,1800.0,60.0,500.0,40.0,506,1274,1815,693,0,4288
+permissive,881929,900.0,30.0,0.0,35.0,772,1919,1854,693,0,5238

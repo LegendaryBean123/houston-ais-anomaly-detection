@@ -1,0 +1,4 @@
+rule,injected,recovered,missed,recovery_rate,miss_note
+A,50,45,5,90.0,missed gaps span 41-5376 min
+B,50,31,19,62.0,14/19 absorbed into a longer low-speed run (extent > 500 m); 6/19 self-excluded by the berth mask
+C1,50,50,0,100.0,none missed

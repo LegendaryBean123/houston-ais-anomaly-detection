@@ -399,6 +399,9 @@ def inject_and_recover(tracks: pd.DataFrame, detections: pd.DataFrame,
             row["recovered"] = _recovered(row, det)
 
         frame = pd.DataFrame(truth)
+        if rule == "B":
+            frame = _diagnose_loiter_misses(frame, tracks, rebuilt, cfg)
+
         n_rec = int(frame["recovered"].sum())
         print(f"  injected {len(frame)}, recovered {n_rec} "
               f"({100.0 * n_rec / len(frame):.0f}%)")
@@ -407,8 +410,74 @@ def inject_and_recover(tracks: pd.DataFrame, detections: pd.DataFrame,
     return results
 
 
-def characterise_misses(results: dict) -> pd.DataFrame:
-    """Why the missed injections were missed -- counted, not just tallied."""
+def _diagnose_loiter_misses(frame: pd.DataFrame, original: pd.DataFrame,
+                            rebuilt: pd.DataFrame, cfg: Config) -> pd.DataFrame:
+    """Explain each rule-B injection outcome instead of just scoring it.
+
+    Two mechanisms account for the misses, and they are different in kind:
+
+    *Run merging.* The containment radius is measured over the whole contiguous
+    low-speed run, not over a sliding window. If the frozen span abuts pings
+    where the vessel was already below the speed cutoff at other positions, the
+    run's bounding box balloons past the radius and the event is excluded. This
+    is a genuine property of the rule -- a real pause inside a longer slow drift
+    is invisible to it -- not merely an artefact of how the injection was built.
+
+    *Mask self-exclusion.* Freezing a vessel adds a stationary MMSI to its grid
+    cell. A cell already holding four distinct stationary vessels crosses the
+    berth threshold because of the injection itself. This quantifies the
+    false-exclusion cost of the 94% that the berth mask removes.
+    """
+    runs = trajectories.stationary_runs(rebuilt, cfg)
+    summary = trajectories.summarise_runs(runs) if not runs.empty else pd.DataFrame()
+
+    cells_before = _mask_cells(original, cfg)
+    cells_after = _mask_cells(rebuilt, cfg)
+
+    extents, merged, self_masked = [], [], []
+    for _, r in frame.iterrows():
+        cand = summary[
+            (summary["mmsi"] == r["mmsi"])
+            & (summary["t_end"] >= r["t_start"])
+            & (summary["t_start"] <= r["t_end"])
+        ] if not summary.empty else pd.DataFrame()
+
+        extent = float(cand["extent_m"].max()) if not cand.empty else float("nan")
+        extents.append(extent)
+        merged.append(bool(extent > cfg.loiter_radius_m) if extent == extent else False)
+
+        span = rebuilt[
+            (rebuilt["MMSI"] == r["mmsi"])
+            & (rebuilt["BaseDateTime"] >= r["t_start"])
+            & (rebuilt["BaseDateTime"] <= r["t_end"])
+        ]
+        if span.empty:
+            self_masked.append(False)
+            continue
+        cell = _cell_index_for(span, cfg)
+        self_masked.append(cell in cells_after and cell not in cells_before)
+
+    frame = frame.copy()
+    frame["run_extent_m"] = extents
+    frame["miss_run_merged"] = merged
+    frame["miss_mask_self_exclusion"] = self_masked
+    return frame
+
+
+def _mask_cells(tracks: pd.DataFrame, cfg: Config) -> set:
+    mask = loitering.berth_mask(tracks, cfg)
+    return set(zip(mask["cell_lat"], mask["cell_lon"])) if not mask.empty else set()
+
+
+def _cell_index_for(span: pd.DataFrame, cfg: Config) -> tuple[int, int]:
+    cl, cn = loitering._cell_index(
+        [float(span["LAT"].iloc[0])], [float(span["LON"].iloc[0])], cfg
+    )
+    return int(cl[0]), int(cn[0])
+
+
+def characterise_misses(results: dict, cfg: Config = BASELINE) -> pd.DataFrame:
+    """Why the missed injections were missed -- characterised, not just counted."""
     rows = []
     for rule, frame in results.items():
         missed = frame[~frame["recovered"]]
@@ -425,9 +494,12 @@ def characterise_misses(results: dict) -> pd.DataFrame:
                 f"{missed['injected_gap_s'].max() / 60:.0f} min"
             )
         elif rule == "B" and len(missed):
+            merged = int(missed.get("miss_run_merged", pd.Series(dtype=bool)).sum())
+            selfmask = int(missed.get("miss_mask_self_exclusion", pd.Series(dtype=bool)).sum())
             row["miss_note"] = (
-                f"missed holds span {missed['injected_duration_s'].min() / 3600:.1f}-"
-                f"{missed['injected_duration_s'].max() / 3600:.1f} h"
+                f"{merged}/{len(missed)} absorbed into a longer low-speed run "
+                f"(extent > {cfg.loiter_radius_m:.0f} m); "
+                f"{selfmask}/{len(missed)} self-excluded by the berth mask"
             )
         elif rule == "C1" and len(missed):
             row["miss_note"] = (
